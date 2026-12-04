@@ -52,7 +52,7 @@ const COLOMBIA_ROAD_PREFIX =
     "(?:calle|cll\\.?|cl\\.?|carrera|cra\\.?|cr\\.?|kr\\.?|k\\.?|circular|cir\\.?|cq\\.?|diagonal|diag\\.?|dg\\.?|transversal|transv\\.?|tv\\.?|tr\\.?|avenida|avda\\.?|av\\.?|autopista|auto\\.?|loma|pasaje|kil[oó]metro|km\\.?|v[ií]a|variante|camino|vereda|vda\\.?)";
 
 const COLOMBIA_ADDRESS_REGEX = new RegExp(
-    `\\b${COLOMBIA_ROAD_PREFIX}\\s*(?:\\d{1,3}[a-zA-Z]?(?:\\s*(?:bis|sur|norte|este|oeste|oriente|occidente|[a-zA-Z]))?|[a-zA-ZáéíóúÁÉÍÓÚñÑ]{3,}(?:\\s+[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,})?)(?:\\s*(?:#|no\\.?|nro\\.?|n[°º]|-|\\s)\\s*\\d{1,3}[a-zA-Z]?(?:\\s*(?:bis|sur|norte|este|oeste|oriente|occidente|[a-zA-Z]))?\\s*(?:-|a|\\s)\\s*\\d{1,4}|\\s*\\d{1,3})`,
+    `\\b${COLOMBIA_ROAD_PREFIX}\\s*(?:\\d{1,3}[a-zA-Z]?(?:\\s*(?:bis|sur|norte|este|oeste|oriente|occidente|[a-zA-Z]))?|[a-zA-ZáéíóúÁÉÍÓÚñÑ]{3,}(?:\\s+[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,})?)(?:\\s*(?:#|no\\.?|nro\\.?|n[°º]|-|\\s)\\s*\\d{1,3}[a-zA-Z]?(?:\\s*(?:bis|sur|norte|este|oeste|oriente|occidente|[a-zA-Z]))?\\s*(?:-|a|\\s)?\\s*\\d{1,4}|\\s*\\d{1,3})`,
     "i"
 );
 

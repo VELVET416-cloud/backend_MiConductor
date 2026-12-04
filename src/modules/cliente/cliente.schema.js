@@ -167,8 +167,8 @@ export function validateMayorDeEdad(fechaNacimiento) {
     if (m < 0 || (m === 0 && hoySinHora.getDate() < fechaSinHora.getDate())) {
         edad--;
     }
-    if (edad < 18) {
-        return `El cliente debe ser mayor de edad (mínimo 18 años). Edad actual: ${edad} años.`;
+    if (edad < 16) {
+        return `El cliente debe tener mínimo 16 años. Edad actual: ${edad} años.`;
     }
     if (edad > 120) {
         return "Fecha de nacimiento inválida.";
@@ -281,11 +281,18 @@ const crearClienteSchema = z
     .object(crearClienteBaseShape)
     .superRefine((data, ctx) => {
         const tipoNorm = normalizeTipoDocumento(data.tipoDocumento);
-        if (tipoNorm === "TI") {
+        const edadCalc = calcularEdadNumero(data.fechaNacimiento);
+        if (tipoNorm === "TI" && edadCalc !== null && (edadCalc < 16 || edadCalc >= 18)) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                path: ["tipoDocumento"],
-                message: "La Tarjeta de Identidad (TI) es solo para menores de edad. Los clientes deben ser mayores de edad (mínimo 18 años)."
+                path: ["fechaNacimiento"],
+                message: "Para Tarjeta de Identidad (TI) la edad debe estar entre 16 y 17 años."
+            });
+        } else if (tipoNorm !== "TI" && edadCalc !== null && edadCalc < 18) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["fechaNacimiento"],
+                message: `Para ${tipoNorm} el cliente debe ser mayor de edad (mínimo 18 años). Edad actual: ${edadCalc} años.`
             });
         }
 
@@ -353,11 +360,18 @@ const registrarClienteSchema = z
     })
     .superRefine((data, ctx) => {
         const tipoNorm = normalizeTipoDocumento(data.tipoDocumento);
-        if (tipoNorm === "TI") {
+        const edadCalc = calcularEdadNumero(data.fechaNacimiento);
+        if (tipoNorm === "TI" && edadCalc !== null && (edadCalc < 16 || edadCalc >= 18)) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                path: ["tipoDocumento"],
-                message: "La Tarjeta de Identidad (TI) es solo para menores de edad. Los clientes deben ser mayores de edad (mínimo 18 años)."
+                path: ["fechaNacimiento"],
+                message: "Para Tarjeta de Identidad (TI) la edad debe estar entre 16 y 17 años."
+            });
+        } else if (tipoNorm !== "TI" && edadCalc !== null && edadCalc < 18) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["fechaNacimiento"],
+                message: `Para ${tipoNorm} el cliente debe ser mayor de edad (mínimo 18 años). Edad actual: ${edadCalc} años.`
             });
         }
 
@@ -430,13 +444,6 @@ const actualizarClienteSchema = z
     .superRefine((data, ctx) => {
         if (data.tipoDocumento !== undefined) {
             const tipoNorm = normalizeTipoDocumento(data.tipoDocumento);
-            if (tipoNorm === "TI") {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ["tipoDocumento"],
-                    message: "La Tarjeta de Identidad (TI) es solo para menores de edad. Los clientes deben ser mayores de edad (mínimo 18 años)."
-                });
-            }
             if (data.documento !== undefined && ALLOWED_DOCUMENT_TYPES.includes(tipoNorm)) {
                 const docErr = validateDocumentoPorTipo(data.documento, tipoNorm);
                 if (docErr) {
