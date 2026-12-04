@@ -48,9 +48,9 @@ export function calcularEdadDesdeFecha(fechaNacimiento) {
         return { error: "La fecha de nacimiento no es válida.", edad };
     }
 
-    if (edad < 18) {
+    if (edad < 16) {
         return {
-            error: `El cliente debe ser mayor de 18 años (edad actual: ${edad} años).`,
+            error: `El cliente debe tener mínimo 16 años (edad actual: ${edad} años).`,
             edad
         };
     }
@@ -107,9 +107,6 @@ export function validarDatosCliente(datos, { esActualizacion = false } = {}) {
         const tipo = (datos.tipoDocumento ?? "").toString().trim().toUpperCase();
         if (!tipo) {
             throw new AppError("El tipo de documento es obligatorio.", 400);
-        }
-        if (tipo === "TI") {
-            throw new AppError("El cliente debe ser mayor de 18 años; no se permite Tarjeta de Identidad (TI).", 400);
         }
     }
 
