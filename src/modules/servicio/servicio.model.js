@@ -18,6 +18,27 @@ const imagenSchema = new mongoose.Schema(
             type: String,
             trim: true,
             lowercase: true
+        },
+
+        tipo: {
+            type: String,
+            enum: ["INICIAL", "ENTREGA", "GENERAL"],
+            default: "GENERAL",
+            trim: true,
+            uppercase: true
+        },
+
+        angulo: {
+            type: String,
+            enum: ["FRONTAL", "TRASERA", "LATERAL_IZQUIERDA", "LATERAL_DERECHA", "OTRO"],
+            default: "OTRO",
+            trim: true,
+            uppercase: true
+        },
+
+        tomadaEn: {
+            type: Date,
+            default: Date.now
         }
     },
     {

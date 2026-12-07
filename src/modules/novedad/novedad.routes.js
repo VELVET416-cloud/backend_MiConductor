@@ -54,6 +54,8 @@ router.get(
 // ======================================================
 router.get(
     "/solicitud/:solicitudId",
+    authMiddleware,
+    permitirMobileOPermiso("ver.novedades", "editar.novedades", "ver.solicitudes"),
     NovedadController.obtenerPorSolicitud
 );
 
@@ -71,7 +73,7 @@ router.get(
 router.get(
     "/:id",
     authMiddleware,
-    permisoMiddleware("ver.novedades", "editar.novedades"),
+    permitirMobileOPermiso("ver.novedades", "editar.novedades"),
     NovedadController.obtenerPorId
 );
 

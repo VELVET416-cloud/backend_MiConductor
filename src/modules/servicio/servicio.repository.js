@@ -121,13 +121,15 @@ class ServicioRepository {
             }
         };
 
-        if (tipo === "inicial" && nuevasImagenes.length > 0) {
+        const tipoNorm = tipo ? String(tipo).trim().toLowerCase() : null;
+
+        if (tipoNorm === "inicial" && nuevasImagenes.length > 0) {
             const urls = nuevasImagenes.map((img) =>
                 typeof img === "object" && img.url ? img.url : String(img)
             );
             update.$addToSet = update.$addToSet || {};
             update.$addToSet.fotosIniciales = { $each: urls };
-        } else if (tipo === "entrega" && nuevasImagenes.length > 0) {
+        } else if (tipoNorm === "entrega" && nuevasImagenes.length > 0) {
             const urls = nuevasImagenes.map((img) =>
                 typeof img === "object" && img.url ? img.url : String(img)
             );

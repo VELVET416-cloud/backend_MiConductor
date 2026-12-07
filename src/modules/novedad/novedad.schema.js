@@ -128,6 +128,16 @@ const novedadBaseSchema = z.object({
 
     nuevoDestino: z.string().optional().nullable(),
 
+    cambiarRuta: z.boolean().optional(),
+
+    motivoDetalle: z
+        .union([
+            z.string().trim().max(1000, "El motivo no puede superar los 1000 caracteres."),
+            z.null()
+        ])
+        .optional()
+        .default(null),
+
     fechaCierre: z
         .union([
             z.coerce.date(),
