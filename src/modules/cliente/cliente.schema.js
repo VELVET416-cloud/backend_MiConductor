@@ -44,7 +44,7 @@ export function validateStrongPassword(password) {
     return "";
 }
 
-export const ALLOWED_DOCUMENT_TYPES = ["CC", "TI", "CE", "PPT", "PA"];
+export const ALLOWED_DOCUMENT_TYPES = ["CC", "CE", "PPT", "PA"];
 
 export const DOCUMENT_RULES = {
     CC: {
@@ -282,17 +282,11 @@ const crearClienteSchema = z
     .superRefine((data, ctx) => {
         const tipoNorm = normalizeTipoDocumento(data.tipoDocumento);
         const edadCalc = calcularEdadNumero(data.fechaNacimiento);
-        if (tipoNorm === "TI" && edadCalc !== null && (edadCalc < 16 || edadCalc >= 18)) {
+        if (edadCalc !== null && edadCalc < 18) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ["fechaNacimiento"],
-                message: "Para Tarjeta de Identidad (TI) la edad debe estar entre 16 y 17 años."
-            });
-        } else if (tipoNorm !== "TI" && edadCalc !== null && edadCalc < 18) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["fechaNacimiento"],
-                message: `Para ${tipoNorm} el cliente debe ser mayor de edad (mínimo 18 años). Edad actual: ${edadCalc} años.`
+                message: `El cliente debe ser mayor de edad (mínimo 18 años). Edad actual: ${edadCalc} años.`
             });
         }
 
@@ -361,17 +355,11 @@ const registrarClienteSchema = z
     .superRefine((data, ctx) => {
         const tipoNorm = normalizeTipoDocumento(data.tipoDocumento);
         const edadCalc = calcularEdadNumero(data.fechaNacimiento);
-        if (tipoNorm === "TI" && edadCalc !== null && (edadCalc < 16 || edadCalc >= 18)) {
+        if (edadCalc !== null && edadCalc < 18) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ["fechaNacimiento"],
-                message: "Para Tarjeta de Identidad (TI) la edad debe estar entre 16 y 17 años."
-            });
-        } else if (tipoNorm !== "TI" && edadCalc !== null && edadCalc < 18) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["fechaNacimiento"],
-                message: `Para ${tipoNorm} el cliente debe ser mayor de edad (mínimo 18 años). Edad actual: ${edadCalc} años.`
+                message: `El cliente debe ser mayor de edad (mínimo 18 años). Edad actual: ${edadCalc} años.`
             });
         }
 

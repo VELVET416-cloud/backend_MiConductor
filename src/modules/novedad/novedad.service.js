@@ -172,6 +172,11 @@ class NovedadService {
                 throw new AppError("La solicitud no existe.", 404);
             }
 
+            const estadoSolicitud = String(solicitudDoc.estado || "").trim().toLowerCase();
+            if (["completado", "completada", "finalizado", "finalizada", "terminado", "terminada"].includes(estadoSolicitud)) {
+                throw new AppError("No se puede registrar una novedad para un servicio que ya fue completado.", 400);
+            }
+
             // Si no se envió conductor explícito, tomar el conductor de la solicitud
             if (!datos.conductor && solicitudDoc.conductorAsignado) {
                 datos.conductor = solicitudDoc.conductorAsignado;
