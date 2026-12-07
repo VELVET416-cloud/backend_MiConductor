@@ -83,10 +83,12 @@ class ServicioController {
 
             // Si se enviaron archivos multipart (Cloudinary)
             if (archivos.length > 0) {
+                const { tipo, angulos, fechasCaptura } = req.body || {};
                 const servicio = await ServicioService.subirImagenes(
                     id,
                     archivos,
-                    req.user
+                    req.user,
+                    { tipo, angulos, fechasCaptura }
                 );
 
                 return successResponse(
@@ -98,12 +100,14 @@ class ServicioController {
             }
 
             // Si se enviaron URLs en el body JSON (compatibilidad con develop)
-            const { imagenes, urls, tipo } = req.body || {};
+            const { imagenes, urls, tipo, angulos, fechasCaptura } = req.body || {};
             const listaImagenes = imagenes || urls || [];
             if (listaImagenes.length > 0) {
                 const servicio = await ServicioService.agregarImagenes(id, {
                     imagenes: listaImagenes,
-                    tipo
+                    tipo,
+                    angulos,
+                    fechasCaptura
                 });
 
                 return successResponse(
@@ -132,14 +136,16 @@ class ServicioController {
         try {
 
             const { id } = req.params;
-            const { imagenes, urls, tipo } = req.body || {};
+            const { imagenes, urls, tipo, angulos, fechasCaptura } = req.body || {};
 
             const listaImagenes = imagenes || urls || [];
 
             const servicio =
                 await ServicioService.agregarImagenes(id, {
                     imagenes: listaImagenes,
-                    tipo
+                    tipo,
+                    angulos,
+                    fechasCaptura
                 });
 
             return successResponse(
@@ -170,6 +176,29 @@ class ServicioController {
                 res,
                 imagenes,
                 "Imágenes del servicio obtenidas correctamente."
+            );
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    // ======================================================
+    // OBTENER EVIDENCIAS (INICIO / ENTREGA) POR SOLICITUD
+    // ======================================================
+
+    async obtenerEvidenciasPorSolicitud(req, res, next) {
+        try {
+            const { solicitudId } = req.params;
+
+            const evidencias = await ServicioService.obtenerEvidenciasPorSolicitud(
+                solicitudId,
+                req.user
+            );
+
+            return successResponse(
+                res,
+                evidencias,
+                "Evidencias del servicio obtenidas correctamente."
             );
         } catch (error) {
             next(error);

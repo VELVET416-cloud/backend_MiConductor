@@ -55,7 +55,7 @@ class NovedadController {
 
             const { id } = req.params;
 
-            const novedad = await NovedadService.obtenerPorId(id);
+            const novedad = await NovedadService.obtenerPorId(id, req.user);
 
             return successResponse(
                 res,
@@ -78,7 +78,8 @@ class NovedadController {
             const { solicitudId } = req.params;
 
             const novedades = await NovedadService.obtenerPorSolicitud(
-                solicitudId
+                solicitudId,
+                req.user
             );
 
             return successResponse(

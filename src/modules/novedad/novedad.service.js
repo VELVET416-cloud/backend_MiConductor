@@ -3,10 +3,92 @@ import mongoose from "mongoose";
 import NovedadRepository from "./novedad.repository.js";
 import SolicitudRepository from "../solicitud/solicitud.repository.js";
 import ConductorRepository from "../conductor/conductor.repository.js";
+import ClienteRepository from "../cliente/cliente.repository.js";
 import UsuarioRepository from "../usuario/usuario.repository.js";
 import { notificacionEventBus, NOTIFICACION_EVENTOS } from "../notificacion/notificacion.events.js";
+import { ROLES } from "../../constants/permiso.js";
 
 import AppError from "../../utils/AppError.js";
+
+const extraerNuevoDestinoDesdeDescripcion = (descripcion = "") => {
+    const match = String(descripcion || "").match(/\[NUEVA DIRECCI[ÓO]N\s*\/\s*DESTINO\]:\s*(.+)/i);
+    return match && match[1] ? match[1].trim() : null;
+};
+
+const limpiarMotivoNovedad = (motivoDetalle, descripcion = "") => {
+    if (typeof motivoDetalle === "string") {
+        return motivoDetalle.trim();
+    }
+    const sinMarcador = String(descripcion || "")
+        .replace(/\n?\[NUEVA DIRECCI[ÓO]N\s*\/\s*DESTINO\]:.*$/is, "")
+        .trim();
+    return sinMarcador;
+};
+
+const verificarPermisosLecturaSolicitudNovedad = async (solicitud, usuario) => {
+    if (!usuario) {
+        throw new AppError("Autenticación requerida.", 401);
+    }
+
+    const rol = (usuario.rol?.nombre || usuario.rol || "").toString().toUpperCase();
+    if (
+        rol === ROLES.SUPERADMIN ||
+        rol === ROLES.ADMIN ||
+        rol === "SUPERADMINISTRADOR" ||
+        rol === "ADMINISTRADOR" ||
+        rol === "ADMIN"
+    ) {
+        return;
+    }
+
+    if (!solicitud) {
+        throw new AppError("No tienes permiso para consultar esta novedad.", 403);
+    }
+
+    const usuarioIdStr = String(usuario.id || usuario._id || "");
+    const usuarioCorreo = (usuario.correo || "").toString().trim().toLowerCase();
+
+    if (rol === ROLES.CONDUCTOR || rol === "CONDUCTOR" || rol === "CONDUCTORES") {
+        const conductorUsuarioId =
+            solicitud.conductorAsignado?.usuario?._id?.toString() ||
+            solicitud.conductorAsignado?.usuario?.toString();
+        if (conductorUsuarioId && conductorUsuarioId === usuarioIdStr) {
+            return;
+        }
+        const conductorDelUsuario = await ConductorRepository.obtenerPorUsuario(usuarioIdStr);
+        if (
+            conductorDelUsuario &&
+            String(solicitud.conductorAsignado?._id || solicitud.conductorAsignado) ===
+                String(conductorDelUsuario._id)
+        ) {
+            return;
+        }
+        throw new AppError("No tienes permiso para ver las novedades de este servicio.", 403);
+    }
+
+    if (rol === ROLES.CLIENTE || rol === "CLIENTE" || rol === "CLIENTES") {
+        const clienteUsuarioId =
+            solicitud.cliente?.usuario?._id?.toString() ||
+            solicitud.cliente?.usuario?.toString();
+        if (clienteUsuarioId && clienteUsuarioId === usuarioIdStr) {
+            return;
+        }
+        const clienteDelUsuario = await ClienteRepository.obtenerPorUsuario(usuarioIdStr);
+        if (
+            clienteDelUsuario &&
+            String(solicitud.cliente?._id || solicitud.cliente) === String(clienteDelUsuario._id)
+        ) {
+            return;
+        }
+        const correoSolicitud = (solicitud.correoCliente || "").toString().trim().toLowerCase();
+        if (usuarioCorreo && correoSolicitud && correoSolicitud === usuarioCorreo) {
+            return;
+        }
+        throw new AppError("No tienes permiso para ver las novedades de este servicio.", 403);
+    }
+
+    throw new AppError("No tienes permiso para consultar esta novedad.", 403);
+};
 
 // ======================================================
 // ASIGNACIÓN AUTOMÁTICA DE PRIORIDAD POR TIPO DE NOVEDAD
@@ -179,10 +261,25 @@ class NovedadService {
         }
 
         // Trazabilidad de "Cambio de ruta":
-        // Si el tipo de novedad es "Cambio de ruta", registrar obligatoriamente la ruta inicial del servicio y la nueva ruta generada
-        if (datos.tipo === "CAMBIO_RUTA") {
+        // Aplica tanto si el tipo es CAMBIO_RUTA como si se activó el desvío/cambio de dirección
+        const nuevoDestinoExtraido =
+            datos.rutaNueva?.destino?.trim?.() ||
+            datos.nuevoDestino?.trim?.() ||
+            extraerNuevoDestinoDesdeDescripcion(datos.descripcion) ||
+            null;
+
+        const implicaCambioRuta =
+            datos.tipo === "CAMBIO_RUTA" ||
+            datos.cambiarRuta === true ||
+            Boolean(nuevoDestinoExtraido);
+
+        if (implicaCambioRuta) {
             const origenInicial = datos.rutaInicial?.origen || solicitudDoc?.origen || "Punto de partida";
-            const destinoInicial = datos.rutaInicial?.destino || solicitudDoc?.destino || "Destino programado";
+            const destinoInicial =
+                datos.rutaInicial?.destino ||
+                solicitudDoc?.destinoInicial ||
+                solicitudDoc?.destino ||
+                "Destino programado";
 
             datos.rutaInicial = {
                 origen: origenInicial,
@@ -192,7 +289,7 @@ class NovedadService {
             };
 
             const origenNuevo = datos.rutaNueva?.origen || datos.ubicacion?.direccion || origenInicial;
-            const destinoNuevo = datos.rutaNueva?.destino || datos.nuevoDestino || "Nuevo destino en ruta";
+            const destinoNuevo = nuevoDestinoExtraido || "Nuevo destino en ruta";
 
             datos.rutaNueva = {
                 origen: origenNuevo,
@@ -234,20 +331,32 @@ class NovedadService {
 
         const novedad = await NovedadRepository.crear(datos);
 
-        // Si la novedad es CAMBIO_RUTA y tiene solicitud, actualizar destinoInicial y nuevo destino en la Solicitud
-        if (datos.tipo === "CAMBIO_RUTA" && datos.solicitud) {
+        // Si la novedad implica cambio de ruta y tiene solicitud, actualizar destinoInicial, nuevo destino y metadatos en la Solicitud
+        if (implicaCambioRuta && datos.solicitud) {
             try {
-                const destinoNuevo = datos.rutaNueva?.destino || datos.nuevoDestino || datos.ubicacion?.direccion;
+                const destinoNuevo = datos.rutaNueva?.destino || nuevoDestinoExtraido || datos.ubicacion?.direccion;
                 if (destinoNuevo) {
                     const solActual = await SolicitudRepository.obtenerPorId(datos.solicitud);
                     if (solActual) {
+                        const direccionAnterior =
+                            datos.rutaInicial?.destino ||
+                            solActual.destinoInicial ||
+                            solActual.destino;
+                        const motivoLimpio = limpiarMotivoNovedad(
+                            datos.motivoDetalle,
+                            datos.descripcion
+                        );
                         await SolicitudRepository.actualizar(datos.solicitud, {
                             destino: destinoNuevo,
-                            destinoInicial: solActual.destinoInicial || solActual.destino,
+                            destinoInicial: solActual.destinoInicial || direccionAnterior,
                             cambioRuta: {
-                                motivo: datos.descripcion || datos.titulo || "Cambio de ruta por novedad",
+                                tipoNovedad: datos.tipo,
+                                motivo: motivoLimpio || null,
+                                direccionAnterior,
                                 nuevoDestino: destinoNuevo,
-                                fechaCambio: new Date()
+                                fechaCambio: novedad.createdAt || new Date(),
+                                novedadId: novedad._id,
+                                fotosEvidencia: datos.fotosEvidencia || []
                             }
                         });
                     }
@@ -272,7 +381,7 @@ class NovedadService {
     // ======================================================
     // OBTENER POR ID
     // ======================================================
-    async obtenerPorId(id) {
+    async obtenerPorId(id, usuario = null) {
         if (!mongoose.Types.ObjectId.isValid(id)) {
             throw new AppError("El id de la novedad no es válido.", 400);
         }
@@ -283,15 +392,29 @@ class NovedadService {
             throw new AppError("Novedad no encontrada.", 404);
         }
 
+        if (usuario) {
+            await verificarPermisosLecturaSolicitudNovedad(novedad.solicitud, usuario);
+        }
+
         return novedad;
     }
 
     // ======================================================
     // OBTENER POR SOLICITUD
     // ======================================================
-    async obtenerPorSolicitud(solicitudId) {
+    async obtenerPorSolicitud(solicitudId, usuario = null) {
         if (!mongoose.Types.ObjectId.isValid(solicitudId)) {
             throw new AppError("El id de la solicitud no es válido.", 400);
+        }
+
+        const solicitud = await SolicitudRepository.obtenerPorId(solicitudId);
+
+        if (!solicitud) {
+            throw new AppError("Solicitud no encontrada.", 404);
+        }
+
+        if (usuario) {
+            await verificarPermisosLecturaSolicitudNovedad(solicitud, usuario);
         }
 
         return await NovedadRepository.obtenerPorSolicitud(solicitudId);

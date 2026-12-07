@@ -647,12 +647,38 @@ class NotificacionService {
                         }
 
                         if (clienteUsuarioId) {
-                            const esCambioRuta = (novedad.titulo && /ruta|desv[ií]o/i.test(novedad.titulo)) ||
-                                                 (novedad.descripcion && /ruta|desv[ií]o/i.test(novedad.descripcion));
+                            const tieneRutaNueva = Boolean(novedad.rutaNueva?.destino);
+                            const esCambioRuta =
+                                tipo === "CAMBIO_RUTA" ||
+                                tieneRutaNueva ||
+                                (novedad.titulo && /ruta|desv[ií]o|cambio a:/i.test(novedad.titulo)) ||
+                                (novedad.descripcion && /ruta|desv[ií]o|nueva direcci[óo]n/i.test(novedad.descripcion));
+
+                            const direccionAnterior =
+                                novedad.rutaInicial?.destino ||
+                                solDoc.destinoInicial ||
+                                solDoc.destino ||
+                                null;
+                            const nuevaDireccion =
+                                novedad.rutaNueva?.destino ||
+                                solDoc.cambioRuta?.nuevoDestino ||
+                                solDoc.destino ||
+                                null;
+                            const motivoLimpio =
+                                solDoc.cambioRuta?.motivo ||
+                                String(novedad.descripcion || "")
+                                    .replace(/\n?\[NUEVA DIRECCI[ÓO]N\s*\/\s*DESTINO\]:.*$/is, "")
+                                    .trim();
+
                             const tituloAviso = esCambioRuta
-                                ? `⚠️ Cambio de ruta: ${tituloNovedad}`
+                                ? "La ruta de tu servicio cambió"
                                 : `Aviso del viaje: ${tituloNovedad}`;
-                            const mensajeAviso = novedad.descripcion || `Aviso sobre tu servicio: ${tituloNovedad}.`;
+                            const mensajeAviso = esCambioRuta
+                                ? (nuevaDireccion
+                                    ? `Nuevo destino: ${nuevaDireccion}. Toca para ver el motivo registrado por el conductor.`
+                                    : "El conductor registró un cambio de ruta. Toca para ver el motivo.")
+                                : (novedad.descripcion || `Aviso sobre tu servicio: ${tituloNovedad}.`);
+
                             await this.crearYEnviarNotificacion({
                                 destinatario: clienteUsuarioId,
                                 titulo: tituloAviso,
@@ -660,7 +686,20 @@ class NotificacionService {
                                 tipo: "NOVEDAD_REPORTADA",
                                 novedad: novedad._id,
                                 solicitud: novedad.solicitud,
-                                datosExtra: { tipo, severidad, origen: "CONDUCTOR", cambioRuta: esCambioRuta }
+                                datosExtra: {
+                                    tipo,
+                                    tipoNovedad: tipo,
+                                    severidad,
+                                    origen: "CONDUCTOR",
+                                    cambioRuta: esCambioRuta,
+                                    motivo: motivoLimpio,
+                                    direccionAnterior,
+                                    nuevaDireccion,
+                                    fechaCambio: novedad.createdAt || new Date(),
+                                    fotosEvidencia: Array.isArray(novedad.fotosEvidencia)
+                                        ? novedad.fotosEvidencia
+                                        : (novedad.evidenciaUrl ? [novedad.evidenciaUrl] : [])
+                                }
                             });
                         }
                     }

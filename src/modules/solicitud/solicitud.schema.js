@@ -132,6 +132,10 @@ const solicitudBaseSchema = z.object({
 
     motivo: z.string().trim().optional().nullable(),
 
+    tipoNovedad: z.string().trim().optional().nullable(),
+
+    direccionAnterior: z.string().trim().optional().nullable(),
+
     nuevoDestino: z.string().trim().optional().nullable()
 });
 

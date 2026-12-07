@@ -137,7 +137,17 @@ const solicitudSchema = new mongoose.Schema(
         },
 
         cambioRuta: {
+            tipoNovedad: {
+                type: String,
+                trim: true,
+                default: null
+            },
             motivo: {
+                type: String,
+                trim: true,
+                default: null
+            },
+            direccionAnterior: {
                 type: String,
                 trim: true,
                 default: null
@@ -150,6 +160,15 @@ const solicitudSchema = new mongoose.Schema(
             fechaCambio: {
                 type: Date,
                 default: null
+            },
+            novedadId: {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "Novedad",
+                default: null
+            },
+            fotosEvidencia: {
+                type: [String],
+                default: []
             }
         },
 

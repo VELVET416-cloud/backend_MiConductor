@@ -43,6 +43,7 @@ router.patch(
 // ======================================================
 router.get(
     "/:id/imagenes",
+    authMiddleware,
     validarServicioId,
     ServicioController.obtenerImagenes
 );
@@ -55,6 +56,16 @@ router.delete(
     authMiddleware,
     validarEliminarImagenServicio,
     ServicioController.eliminarImagen
+);
+
+// ======================================================
+// Obtener evidencias (inicio y entrega) por solicitud
+// ======================================================
+router.get(
+    "/solicitud/:solicitudId/evidencias",
+    authMiddleware,
+    validarObtenerPorSolicitud,
+    ServicioController.obtenerEvidenciasPorSolicitud
 );
 
 // ======================================================
