@@ -8,7 +8,11 @@ class ConductorRepository {
     // Obtener todos los conductores para gestión administrativa
     // Permite consultar activos, inactivos, retirados, etc.
     async obtenerTodos(filtro = {}) {
-        return await Conductor.find(filtro)
+        const filtroFinal = {
+            ocultoEnTabla: { $ne: true },
+            ...filtro
+        };
+        return await Conductor.find(filtroFinal)
             .populate({
                 path: "usuario",
                 select: "-password -resetPasswordToken -resetPasswordExpires",

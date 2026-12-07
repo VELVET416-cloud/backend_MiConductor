@@ -431,6 +431,47 @@ class EmailService {
             console.error(`[EmailService] Error al enviar correo de activación a ${correo}:`, error.message);
         }
     }
+    async enviarCorreoDesactivacionConductor(correo, nombre, nuevoEstado = "INACTIVO", motivo = "") {
+        const transporter = await this.getTransporter();
+        const estadoTexto = String(nuevoEstado || "INACTIVO").toUpperCase();
+        const motivoTexto = motivo && String(motivo).trim()
+            ? `<p style="margin:12px 0 0; padding:12px 14px; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; color:#9a3412; font-size:13.5px;"><strong>Motivo:</strong> ${String(motivo).trim()}</p>`
+            : "";
+
+        if (!transporter) {
+            console.log(`[SIMULACIÓN DESACTIVACIÓN CONDUCTOR] Correo: ${correo} | Estado: ${estadoTexto}`);
+            return;
+        }
+
+        try {
+            await transporter.sendMail({
+                from: `"Mi Conductor" <${env.MAIL_USER || "no-reply@miconductor.com"}>`,
+                to: correo,
+                subject: "Tu cuenta de conductor ha sido desactivada - Mi Conductor",
+                html: `
+                    <div style="font-family: Arial, Helvetica, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #f8fafc; border-radius: 16px;">
+                        <div style="background: #ffffff; border-radius: 14px; padding: 28px; border: 1px solid #e2e8f0;">
+                            <p style="margin: 0 0 6px; font-size: 12px; font-weight: 700; color: #E76F51; text-transform: uppercase; letter-spacing: 0.05em;">
+                                Notificación de cuenta
+                            </p>
+                            <h2 style="margin: 0 0 12px; color: #012538; font-size: 20px;">
+                                Hola, ${nombre || "Conductor"}
+                            </h2>
+                            <p style="margin: 0; color: #475569; font-size: 14px; line-height: 1.6;">
+                                Te informamos que un administrador ha cambiado el estado de tu cuenta de conductor a <strong>${estadoTexto}</strong>, por lo que tu acceso a la plataforma ha sido desactivado temporalmente.
+                            </p>
+                            ${motivoTexto}
+                            <p style="margin: 18px 0 0; color: #64748b; font-size: 13px; line-height: 1.5;">
+                                Si consideras que esto es un error o necesitas más información, por favor comunícate con el administrador de <strong>Mi Conductor</strong>.
+                            </p>
+                        </div>
+                    </div>
+                `
+            });
+        } catch (err) {
+            console.error(`[EmailService] Error enviando correo de desactivación a ${correo}:`, err.message);
+        }
+    }
 }
 
 export default new EmailService();
