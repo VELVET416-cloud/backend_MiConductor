@@ -542,11 +542,19 @@ class ConductorService {
         // Validar que no esté en servicio/solicitud activa ni con sesión iniciada
         await this._validarConductorSinActividad(conductor, "eliminar");
 
-        // No borrar de la base de datos: solo ocultar de la tabla preservando el historial
+        // No borrar de la base de datos: ocultar de la tabla y desactivar cuenta preservando el historial
         await ConductorRepository.actualizar(id, {
             ocultoEnTabla: true,
+            estadoConductor: "INACTIVO",
+            estado: false,
             disponible: false
         });
+
+        if (conductor.usuario?._id) {
+            await UsuarioRepository.actualizar(conductor.usuario._id, {
+                estado: false
+            });
+        }
 
         return true;
     }
