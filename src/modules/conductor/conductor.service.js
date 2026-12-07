@@ -78,7 +78,7 @@ class ConductorService {
         }
 
         const licenciaExiste = await ConductorRepository.obtenerPorLicencia(licenciaPrincipal);
-        if (licenciaExiste) {
+        if (licenciaExiste && !licenciaExiste.ocultoEnTabla) {
             throw new AppError(`La licencia '${licenciaPrincipal}' ya se encuentra registrada en el sistema.`, 409);
         }
 
@@ -139,7 +139,36 @@ class ConductorService {
         if (usuarioExistente) {
             const conductorDeUsuario = await ConductorRepository.obtenerPorUsuario(usuarioExistente._id);
             if (conductorDeUsuario) {
-                throw new AppError("Este usuario ya se encuentra registrado con un perfil de Conductor en la plataforma.", 409);
+                if (!conductorDeUsuario.ocultoEnTabla) {
+                    throw new AppError("Este usuario ya se encuentra registrado con un perfil de Conductor en la plataforma.", 409);
+                }
+
+                // Restaurar conductor que había sido ocultado de la tabla
+                await UsuarioRepository.actualizar(usuarioExistente._id, {
+                    estado: true,
+                    ...(datos.telefono ? { telefono: datos.telefono } : {}),
+                    ...(datos.fotoPerfil ? { fotoPerfil: datos.fotoPerfil } : {})
+                });
+
+                const conductorRestaurado = await ConductorRepository.actualizar(conductorDeUsuario._id, {
+                    ocultoEnTabla: false,
+                    estadoConductor: "ACTIVO",
+                    estado: true,
+                    disponible: false,
+                    licencia: licenciaPrincipal,
+                    categoriaLicencia: categoriaPrincipal,
+                    categoriasLicencia: categoriasList,
+                    fechaExpedicion: fechaExpedicionPrincipal,
+                    fechaVencimiento: fechaVencimientoPrincipal,
+                    lugarExpedicion,
+                    fotoLicencia: fotoFrontal,
+                    fotoLicenciaFrontal: fotoFrontal,
+                    fotoLicenciaTrasera: fotoTrasera,
+                    licencias: licenciasProcesadas,
+                    ...(datos.experiencia !== undefined ? { experiencia: Number(datos.experiencia) || 0 } : {})
+                });
+
+                return conductorRestaurado;
             }
             usuarioFinal = usuarioExistente;
         } else {
