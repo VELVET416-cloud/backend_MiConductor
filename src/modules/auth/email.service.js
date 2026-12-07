@@ -174,7 +174,7 @@ class EmailService {
 
     async enviarCredencialesNuevoUsuario(datos) {
         let { correo, nombre, password, rol = "Usuario" } = datos;
-        const loginUrl = `${env.CLIENT_URL || "http://localhost:5173"}/login`;
+        const loginUrl = `${env.CLIENT_URL || "https://web-mi-conductor1.vercel.app"}/login`;
 
         // Garantizar que la contraseña nunca sea undefined, nula o el string "undefined"
         if (!password || password === "undefined" || password === "null") {

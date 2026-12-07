@@ -315,7 +315,7 @@ class ClienteController {
         const safeNombre = (userInfo?.nombreCompleto || userInfo?.nombre || "Cliente").replace(/</g, "&lt;");
         const safeCorreo = (userInfo?.correo || "").replace(/</g, "&lt;");
         const safeError = (error || "").replace(/</g, "&lt;");
-        const recoverUrl = `${process.env.CLIENT_URL || env.CLIENT_URL || "http://localhost:5173"}/recover-password`;
+        const recoverUrl = `${(process.env.CLIENT_URL || env.CLIENT_URL || "https://web-mi-conductor1.vercel.app").replace(/\/+$/, "")}/recover-password`;
 
         const correoLower = (userInfo?.correo || "").toLowerCase();
         const mailDomain = correoLower.split("@")[1] || "";

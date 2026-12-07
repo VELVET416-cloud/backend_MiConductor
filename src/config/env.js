@@ -9,7 +9,7 @@ dotenv.config();
 export const env = {
     PORT: process.env.PORT || 3000,
     MONGO_URI: process.env.MONGO_URI,
-    CLIENT_URL: process.env.CLIENT_URL,
+    CLIENT_URL: process.env.CLIENT_URL || "https://web-mi-conductor1.vercel.app",
     MOBILE_CLIENT_URL: process.env.MOBILE_CLIENT_URL,
 
     JWT_SECRET: process.env.JWT_SECRET,
