@@ -237,13 +237,28 @@ class SolicitudService {
         if (datos.destino) {
             datos.destino = datos.destino.trim();
             if (datos.destino !== solicitud.destino) {
+                const direccionAnterior = datos.direccionAnterior?.trim() || solicitud.destino;
                 if (!solicitud.destinoInicial) {
-                    datos.destinoInicial = solicitud.destino;
+                    datos.destinoInicial = direccionAnterior;
                 }
+                const motivoRecibido =
+                    typeof datos.motivo === "string"
+                        ? datos.motivo.trim()
+                        : typeof datos.motivoCambioRuta === "string"
+                        ? datos.motivoCambioRuta.trim()
+                        : typeof datos.cambioRuta?.motivo === "string"
+                        ? datos.cambioRuta.motivo.trim()
+                        : "";
                 datos.cambioRuta = {
-                    motivo: datos.motivo || datos.motivoCambioRuta || "Cambio de ruta por novedad en la vía",
+                    tipoNovedad: datos.tipoNovedad || datos.cambioRuta?.tipoNovedad || null,
+                    motivo: motivoRecibido || null,
+                    direccionAnterior,
                     nuevoDestino: datos.destino,
-                    fechaCambio: new Date()
+                    fechaCambio: new Date(),
+                    novedadId: datos.novedadId || datos.cambioRuta?.novedadId || null,
+                    fotosEvidencia: Array.isArray(datos.fotosEvidencia)
+                        ? datos.fotosEvidencia
+                        : (Array.isArray(datos.cambioRuta?.fotosEvidencia) ? datos.cambioRuta.fotosEvidencia : [])
                 };
             }
         }
