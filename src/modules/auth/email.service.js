@@ -7,6 +7,45 @@ let etherealAccount = null;
 class EmailService {
 
     async getTransporter() {
+        // Prioridad 1: Resend por API HTTPS (puerto 443, compatible con Render Free)
+        const resendApiKey = (process.env.RESEND_API_KEY || env.RESEND_API_KEY || "").trim();
+        if (resendApiKey) {
+            const resendFrom = (
+                process.env.RESEND_FROM ||
+                env.RESEND_FROM ||
+                "Mi Conductor <onboarding@resend.dev>"
+            ).trim();
+
+            return {
+                sendMail: async ({ to, subject, html, text }) => {
+                    const response = await fetch("https://api.resend.com/emails", {
+                        method: "POST",
+                        headers: {
+                            Authorization: `Bearer ${resendApiKey}`,
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            from: resendFrom,
+                            to: Array.isArray(to) ? to : [to],
+                            subject,
+                            html,
+                            ...(text ? { text } : {})
+                        })
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        throw new Error(
+                            data?.message || data?.error || `Error Resend HTTP ${response.status}`
+                        );
+                    }
+
+                    console.log(`[EmailService] Correo enviado via Resend (id: ${data.id}) a ${to}`);
+                    return { messageId: data.id };
+                }
+            };
+        }
+
         if (env.MAIL_USER && env.MAIL_PASSWORD) {
             const isGmail = (env.MAIL_HOST && env.MAIL_HOST.includes("gmail")) || (env.MAIL_USER && env.MAIL_USER.includes("@gmail.com"));
             if (isGmail) {
