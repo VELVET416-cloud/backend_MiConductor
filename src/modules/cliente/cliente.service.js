@@ -123,7 +123,7 @@ class ClienteService {
                 // Apuntar el enlace de activación del cliente a /api/clientes/activar-cuenta
                 // para que funcione directamente en el navegador aunque el Administrador tenga sesión abierta.
                 const port = process.env.PORT || env.PORT || 3000;
-                const baseUrlActivacion = `http://localhost:${port}/api/clientes`;
+                const clientUrl = (process.env.CLIENT_URL || env.CLIENT_URL || "https://web-mi-conductor1.vercel.app").replace(/\/+$/, "");
 
                 // Generar un token JWT firmado con expiración estricta de 10 minutos (claim "exp")
                 // y de un solo uso vinculado a activationToken y activationTokenExpires (10 minutos) en base de datos
@@ -156,7 +156,7 @@ class ClienteService {
                 this.enviarCorreoActivacionCliente10Min(
                     usuario.correo,
                     nombreParaCorreo,
-                    `${baseUrlActivacion}/activar-cuenta?token=${encodeURIComponent(signedActivationToken)}`
+                    `${clientUrl}/activar-cuenta?token=${encodeURIComponent(signedActivationToken)}`
                 ).catch((mailErr) => {
                     console.error("[ClienteService] Error enviando correo de activación:", mailErr.message);
                 });
