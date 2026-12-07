@@ -98,7 +98,11 @@ class EmailService {
     }
 
     async enviarCorreoRecuperacion(correo, nombre, token, origen = "web") {
-        const baseUrl = origen === "mobile" ? env.MOBILE_CLIENT_URL : env.CLIENT_URL;
+        const baseUrl = (
+            (origen === "mobile" ? env.MOBILE_CLIENT_URL : env.CLIENT_URL) ||
+            env.CLIENT_URL ||
+            "https://web-mi-conductor1.vercel.app"
+        ).replace(/\/+$/, "");
         const enlace = `${baseUrl}/reset-password?token=${token}`;
 
         const transporter = await this.getTransporter();
@@ -336,7 +340,11 @@ class EmailService {
     }
 
     async enviarCorreoActivacion(correo, nombre, token, origen = "web", rol = "") {
-        const baseUrl = origen === "mobile" ? env.MOBILE_CLIENT_URL : env.CLIENT_URL;
+        const baseUrl = (
+            (origen === "mobile" ? env.MOBILE_CLIENT_URL : env.CLIENT_URL) ||
+            env.CLIENT_URL ||
+            "https://web-mi-conductor1.vercel.app"
+        ).replace(/\/+$/, "");
         const enlaceActivacion = `${baseUrl}/activar-cuenta?token=${token}`;
         const explicacion = this.obtenerExplicacionAcceso(rol || (origen === "web" ? "ADMINISTRADOR" : "CLIENTE"));
 
