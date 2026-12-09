@@ -7,70 +7,27 @@ let etherealAccount = null;
 class EmailService {
 
     async getTransporter() {
-        // Prioridad 1: Resend por API HTTPS (puerto 443, compatible con Render Free)
-        const resendApiKey = (process.env.RESEND_API_KEY || env.RESEND_API_KEY || "").trim();
-        if (resendApiKey) {
-            const resendFrom = (
-                process.env.RESEND_FROM ||
-                env.RESEND_FROM ||
-                "Mi Conductor <onboarding@resend.dev>"
-            ).trim();
+        const mailUser = (process.env.MAIL_USER || env.MAIL_USER || "").trim();
+        const mailPassword = (process.env.MAIL_PASSWORD || env.MAIL_PASSWORD || "").trim();
+        const mailHost = (process.env.MAIL_HOST || env.MAIL_HOST || "smtp.gmail.com").trim();
+        const mailPort = Number(process.env.MAIL_PORT || env.MAIL_PORT || 587);
 
-            return {
-                sendMail: async ({ to, subject, html, text }) => {
-                    const response = await fetch("https://api.resend.com/emails", {
-                        method: "POST",
-                        headers: {
-                            Authorization: `Bearer ${resendApiKey}`,
-                            "Content-Type": "application/json"
-                        },
-                        body: JSON.stringify({
-                            from: resendFrom,
-                            to: Array.isArray(to) ? to : [to],
-                            subject,
-                            html,
-                            ...(text ? { text } : {})
-                        })
-                    });
-
-                    const data = await response.json().catch(() => ({}));
-                    if (!response.ok) {
-                        throw new Error(
-                            data?.message || data?.error || `Error Resend HTTP ${response.status}`
-                        );
-                    }
-
-                    console.log(`[EmailService] Correo enviado via Resend (id: ${data.id}) a ${to}`);
-                    return { messageId: data.id };
-                }
-            };
-        }
-
-        if (env.MAIL_USER && env.MAIL_PASSWORD) {
-            const isGmail = (env.MAIL_HOST && env.MAIL_HOST.includes("gmail")) || (env.MAIL_USER && env.MAIL_USER.includes("@gmail.com"));
-            if (isGmail) {
-                return nodemailer.createTransport({
-                    service: "gmail",
-                    connectionTimeout: 10000,
-                    greetingTimeout: 10000,
-                    socketTimeout: 15000,
-                    auth: {
-                        user: env.MAIL_USER,
-                        pass: env.MAIL_PASSWORD
-                    }
-                });
-            }
-
+        if (mailUser && mailPassword) {
             return nodemailer.createTransport({
-                host: env.MAIL_HOST || "smtp.gmail.com",
-                port: Number(env.MAIL_PORT) || 587,
-                secure: Number(env.MAIL_PORT) === 465,
-                connectionTimeout: 10000,
-                greetingTimeout: 10000,
-                socketTimeout: 15000,
+                host: mailHost,
+                port: mailPort,
+                secure: mailPort === 465,
+                requireTLS: mailPort === 587,
+                family: 4,
+                connectionTimeout: 15000,
+                greetingTimeout: 15000,
+                socketTimeout: 20000,
                 auth: {
-                    user: env.MAIL_USER,
-                    pass: env.MAIL_PASSWORD
+                    user: mailUser,
+                    pass: mailPassword
+                },
+                tls: {
+                    rejectUnauthorized: false
                 }
             });
         }
@@ -98,7 +55,11 @@ class EmailService {
     }
 
     async enviarCorreoRecuperacion(correo, nombre, token, origen = "web") {
-        const baseUrl = origen === "mobile" ? env.MOBILE_CLIENT_URL : env.CLIENT_URL;
+        const baseUrl = (
+            (origen === "mobile" ? env.MOBILE_CLIENT_URL : env.CLIENT_URL) ||
+            env.CLIENT_URL ||
+            "https://web-mi-conductor1.vercel.app"
+        ).replace(/\/+$/, "");
         const enlace = `${baseUrl}/reset-password?token=${token}`;
 
         const transporter = await this.getTransporter();
@@ -336,7 +297,11 @@ class EmailService {
     }
 
     async enviarCorreoActivacion(correo, nombre, token, origen = "web", rol = "") {
-        const baseUrl = origen === "mobile" ? env.MOBILE_CLIENT_URL : env.CLIENT_URL;
+        const baseUrl = (
+            (origen === "mobile" ? env.MOBILE_CLIENT_URL : env.CLIENT_URL) ||
+            env.CLIENT_URL ||
+            "https://web-mi-conductor1.vercel.app"
+        ).replace(/\/+$/, "");
         const enlaceActivacion = `${baseUrl}/activar-cuenta?token=${token}`;
         const explicacion = this.obtenerExplicacionAcceso(rol || (origen === "web" ? "ADMINISTRADOR" : "CLIENTE"));
 
@@ -429,6 +394,47 @@ class EmailService {
             console.log(`==================================================`);
         } catch (error) {
             console.error(`[EmailService] Error al enviar correo de activación a ${correo}:`, error.message);
+        }
+    }
+    async enviarCorreoDesactivacionConductor(correo, nombre, nuevoEstado = "INACTIVO", motivo = "") {
+        const transporter = await this.getTransporter();
+        const estadoTexto = String(nuevoEstado || "INACTIVO").toUpperCase();
+        const motivoTexto = motivo && String(motivo).trim()
+            ? `<p style="margin:12px 0 0; padding:12px 14px; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; color:#9a3412; font-size:13.5px;"><strong>Motivo:</strong> ${String(motivo).trim()}</p>`
+            : "";
+
+        if (!transporter) {
+            console.log(`[SIMULACIÓN DESACTIVACIÓN CONDUCTOR] Correo: ${correo} | Estado: ${estadoTexto}`);
+            return;
+        }
+
+        try {
+            await transporter.sendMail({
+                from: `"Mi Conductor" <${env.MAIL_USER || "no-reply@miconductor.com"}>`,
+                to: correo,
+                subject: "Tu cuenta de conductor ha sido desactivada - Mi Conductor",
+                html: `
+                    <div style="font-family: Arial, Helvetica, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #f8fafc; border-radius: 16px;">
+                        <div style="background: #ffffff; border-radius: 14px; padding: 28px; border: 1px solid #e2e8f0;">
+                            <p style="margin: 0 0 6px; font-size: 12px; font-weight: 700; color: #E76F51; text-transform: uppercase; letter-spacing: 0.05em;">
+                                Notificación de cuenta
+                            </p>
+                            <h2 style="margin: 0 0 12px; color: #012538; font-size: 20px;">
+                                Hola, ${nombre || "Conductor"}
+                            </h2>
+                            <p style="margin: 0; color: #475569; font-size: 14px; line-height: 1.6;">
+                                Te informamos que un administrador ha cambiado el estado de tu cuenta de conductor a <strong>${estadoTexto}</strong>, por lo que tu acceso a la plataforma ha sido desactivado temporalmente.
+                            </p>
+                            ${motivoTexto}
+                            <p style="margin: 18px 0 0; color: #64748b; font-size: 13px; line-height: 1.5;">
+                                Si consideras que esto es un error o necesitas más información, por favor comunícate con el administrador de <strong>Mi Conductor</strong>.
+                            </p>
+                        </div>
+                    </div>
+                `
+            });
+        } catch (err) {
+            console.error(`[EmailService] Error enviando correo de desactivación a ${correo}:`, err.message);
         }
     }
 }

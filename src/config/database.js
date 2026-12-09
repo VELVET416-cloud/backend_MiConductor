@@ -1,8 +1,13 @@
+import dns from "node:dns";
 import mongoose from "mongoose";
 import { env } from "./env.js";
 
 export const connectDB = async () => {
   try {
+    if (env.MONGO_URI?.startsWith("mongodb+srv://")) {
+      dns.setServers(["8.8.8.8", "1.1.1.1"]);
+    }
+
     console.log("=====================================");
     console.log("Intentando conectar a MongoDB...");
     // Nunca imprimir la URI completa: incluye usuario y contraseña

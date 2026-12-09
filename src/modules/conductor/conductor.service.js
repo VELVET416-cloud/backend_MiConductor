@@ -78,7 +78,7 @@ class ConductorService {
         }
 
         const licenciaExiste = await ConductorRepository.obtenerPorLicencia(licenciaPrincipal);
-        if (licenciaExiste) {
+        if (licenciaExiste && !licenciaExiste.ocultoEnTabla) {
             throw new AppError(`La licencia '${licenciaPrincipal}' ya se encuentra registrada en el sistema.`, 409);
         }
 
@@ -139,7 +139,36 @@ class ConductorService {
         if (usuarioExistente) {
             const conductorDeUsuario = await ConductorRepository.obtenerPorUsuario(usuarioExistente._id);
             if (conductorDeUsuario) {
-                throw new AppError("Este usuario ya se encuentra registrado con un perfil de Conductor en la plataforma.", 409);
+                if (!conductorDeUsuario.ocultoEnTabla) {
+                    throw new AppError("Este usuario ya se encuentra registrado con un perfil de Conductor en la plataforma.", 409);
+                }
+
+                // Restaurar conductor que había sido ocultado de la tabla
+                await UsuarioRepository.actualizar(usuarioExistente._id, {
+                    estado: true,
+                    ...(datos.telefono ? { telefono: datos.telefono } : {}),
+                    ...(datos.fotoPerfil ? { fotoPerfil: datos.fotoPerfil } : {})
+                });
+
+                const conductorRestaurado = await ConductorRepository.actualizar(conductorDeUsuario._id, {
+                    ocultoEnTabla: false,
+                    estadoConductor: "ACTIVO",
+                    estado: true,
+                    disponible: false,
+                    licencia: licenciaPrincipal,
+                    categoriaLicencia: categoriaPrincipal,
+                    categoriasLicencia: categoriasList,
+                    fechaExpedicion: fechaExpedicionPrincipal,
+                    fechaVencimiento: fechaVencimientoPrincipal,
+                    lugarExpedicion,
+                    fotoLicencia: fotoFrontal,
+                    fotoLicenciaFrontal: fotoFrontal,
+                    fotoLicenciaTrasera: fotoTrasera,
+                    licencias: licenciasProcesadas,
+                    ...(datos.experiencia !== undefined ? { experiencia: Number(datos.experiencia) || 0 } : {})
+                });
+
+                return conductorRestaurado;
             }
             usuarioFinal = usuarioExistente;
         } else {
@@ -352,6 +381,55 @@ class ConductorService {
         return await ConductorRepository.actualizar(id, datosConductor);
     }
 
+    async _validarConductorSinActividad(conductor, accion = "desactivar") {
+        const conductorId = conductor._id;
+        const accionTexto = accion === "eliminar" ? "eliminar de la tabla" : "inactivar";
+
+        // 1. Verificar si tiene sesión iniciada / operativo en línea
+        if (conductor.disponible === true || conductor.usuario?.sesionActiva === true) {
+            throw new AppError(
+                `No se puede ${accionTexto} este conductor porque actualmente tiene su sesión iniciada y se encuentra en línea.`,
+                400
+            );
+        }
+
+        const estadoActivoRegex = /^(pendiente|asignado|en_proceso|en proceso|en_camino|en camino|iniciado|activo|aceptado)$/i;
+
+        // 2. Verificar si está en medio de un servicio activo
+        try {
+            const ServicioModel = mongoose.model("Servicio");
+            const servicioActivo = await ServicioModel.findOne({
+                conductor: conductorId,
+                estado: { $regex: estadoActivoRegex }
+            });
+            if (servicioActivo) {
+                throw new AppError(
+                    `No se puede ${accionTexto} este conductor porque se encuentra en medio de un servicio activo.`,
+                    400
+                );
+            }
+        } catch (e) {
+            if (e.statusCode === 400) throw e;
+        }
+
+        // 3. Verificar si tiene una solicitud activa o en proceso
+        try {
+            const SolicitudModel = mongoose.model("Solicitud");
+            const solicitudActiva = await SolicitudModel.findOne({
+                conductorAsignado: conductorId,
+                estado: { $regex: estadoActivoRegex }
+            });
+            if (solicitudActiva) {
+                throw new AppError(
+                    `No se puede ${accionTexto} este conductor porque tiene una solicitud de servicio pendiente o en proceso.`,
+                    400
+                );
+            }
+        } catch (e) {
+            if (e.statusCode === 400) throw e;
+        }
+    }
+
     // Control administrativo de estados (ACTIVO, INACTIVO, RETIRADO, FALLECIDO)
     async cambiarEstadoAdministrativo(id, { estadoConductor, motivo, usuarioId }) {
         if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -370,6 +448,10 @@ class ConductorService {
             throw new AppError(`Estado no válido. Opciones: ${ESTADOS_VALIDOS.join(", ")}`, 400);
         }
 
+        if (nuevoEstado !== "ACTIVO") {
+            await this._validarConductorSinActividad(conductor, "desactivar");
+        }
+
         const conductorActualizado = await ConductorRepository.cambiarEstadoAdministrativo(id, {
             estadoConductor: nuevoEstado,
             motivo,
@@ -379,6 +461,23 @@ class ConductorService {
         if (conductor.usuario?._id) {
             await UsuarioRepository.actualizar(conductor.usuario._id, {
                 estado: nuevoEstado === "ACTIVO"
+            });
+        }
+
+        // Si se desactiva la cuenta, enviar correo informando al conductor
+        if (nuevoEstado !== "ACTIVO" && conductor.usuario?.correo) {
+            const nombreConductor =
+                conductor.usuario.nombreCompleto ||
+                `${conductor.usuario.nombre || ""} ${conductor.usuario.apellido || ""}`.trim() ||
+                "Conductor";
+
+            EmailService.enviarCorreoDesactivacionConductor(
+                conductor.usuario.correo,
+                nombreConductor,
+                nuevoEstado,
+                motivo
+            ).catch((err) => {
+                console.error("[ConductorService] Error enviando correo de desactivación:", err.message);
             });
         }
 
@@ -440,40 +539,21 @@ class ConductorService {
             throw new AppError("Conductor no encontrado.", 404);
         }
 
-        try {
-            const ServicioModel = mongoose.model("Servicio");
-            const tieneServicios = await ServicioModel.findOne({ conductor: id });
-            if (tieneServicios) {
-                throw new AppError(
-                    "No se puede eliminar permanentemente este conductor porque tiene servicios históricos registrados. Cambia su estado administrativo a 'RETIRADO' o 'INACTIVO' para preservar el historial.",
-                    400
-                );
-            }
-        } catch (e) {
-            if (e.statusCode === 400) throw e;
-        }
+        // Validar que no esté en servicio/solicitud activa ni con sesión iniciada
+        await this._validarConductorSinActividad(conductor, "eliminar");
 
-        try {
-            const SolicitudModel = mongoose.model("Solicitud");
-            const tieneSolicitudes = await SolicitudModel.findOne({ conductorAsignado: id });
-            if (tieneSolicitudes) {
-                throw new AppError(
-                    "No se puede eliminar permanentemente este conductor porque cuenta con solicitudes de servicio asignadas. Cambia su estado administrativo a 'RETIRADO' o 'INACTIVO'.",
-                    400
-                );
-            }
-        } catch (e) {
-            if (e.statusCode === 400) throw e;
-        }
-
-        await ConductorRepository.eliminarFisico(id);
+        // No borrar de la base de datos: ocultar de la tabla y desactivar cuenta preservando el historial
+        await ConductorRepository.actualizar(id, {
+            ocultoEnTabla: true,
+            estadoConductor: "INACTIVO",
+            estado: false,
+            disponible: false
+        });
 
         if (conductor.usuario?._id) {
-            try {
-                await UsuarioRepository.eliminarFisico(conductor.usuario._id);
-            } catch (err) {
-                // Ignore if referenced elsewhere
-            }
+            await UsuarioRepository.actualizar(conductor.usuario._id, {
+                estado: false
+            });
         }
 
         return true;

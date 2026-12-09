@@ -183,6 +183,11 @@ const conductorSchema = new mongoose.Schema(
         estado: {
             type: Boolean,
             default: true
+        },
+
+        ocultoEnTabla: {
+            type: Boolean,
+            default: false
         }
     },
     {
