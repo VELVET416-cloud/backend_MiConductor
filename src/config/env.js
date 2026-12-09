@@ -19,6 +19,9 @@ export const env = {
     MAIL_PORT: process.env.MAIL_PORT || 587,
     MAIL_USER: process.env.MAIL_USER,
     MAIL_PASSWORD: process.env.MAIL_PASSWORD,
+    BREVO_API_KEY: process.env.BREVO_API_KEY,
+    BREVO_SENDER_EMAIL: process.env.BREVO_SENDER_EMAIL || process.env.MAIL_USER || "miconductor2025@gmail.com",
+    BREVO_SENDER_NAME: process.env.BREVO_SENDER_NAME || "Mi Conductor",
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     RESEND_FROM: process.env.RESEND_FROM || "Mi Conductor <onboarding@resend.dev>",
 

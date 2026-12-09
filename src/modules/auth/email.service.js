@@ -7,6 +7,56 @@ let etherealAccount = null;
 class EmailService {
 
     async getTransporter() {
+        // Prioridad 1: Brevo API HTTPS (puerto 443, compatible con Render Free y envía a cualquier destinatario)
+        const brevoApiKey = (process.env.BREVO_API_KEY || env.BREVO_API_KEY || "").trim();
+        if (brevoApiKey) {
+            const senderEmail = (
+                process.env.BREVO_SENDER_EMAIL ||
+                env.BREVO_SENDER_EMAIL ||
+                env.MAIL_USER ||
+                "miconductor2025@gmail.com"
+            ).trim();
+            const senderName = (
+                process.env.BREVO_SENDER_NAME ||
+                env.BREVO_SENDER_NAME ||
+                "Mi Conductor"
+            ).trim();
+
+            return {
+                sendMail: async ({ to, subject, html, text }) => {
+                    const recipients = (Array.isArray(to) ? to : [to]).map((email) => ({
+                        email: String(email).trim()
+                    }));
+
+                    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+                        method: "POST",
+                        headers: {
+                            "api-key": brevoApiKey,
+                            "Content-Type": "application/json",
+                            Accept: "application/json"
+                        },
+                        body: JSON.stringify({
+                            sender: { name: senderName, email: senderEmail },
+                            to: recipients,
+                            subject,
+                            htmlContent: html,
+                            ...(text ? { textContent: text } : {})
+                        })
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        throw new Error(
+                            data?.message || data?.code || `Error Brevo HTTP ${response.status}`
+                        );
+                    }
+
+                    console.log(`[EmailService] Correo enviado via Brevo (id: ${data.messageId || "ok"}) a ${to}`);
+                    return { messageId: data.messageId };
+                }
+            };
+        }
+
         const mailUser = (process.env.MAIL_USER || env.MAIL_USER || "").trim();
         const mailPassword = (process.env.MAIL_PASSWORD || env.MAIL_PASSWORD || "").trim();
         const mailHost = (process.env.MAIL_HOST || env.MAIL_HOST || "smtp.gmail.com").trim();
